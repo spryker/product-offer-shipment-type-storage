@@ -67,16 +67,18 @@ class ProductOfferShipmentTypeStorageWriter implements ProductOfferShipmentTypeS
         $productOfferShipmentTypeTransfersIterator = $this->productOfferShipmentTypeReader
             ->getProductOfferShipmentTypeIteratorByProductOfferIds($productOfferIds);
 
+        $retrievedProductOfferIds = [];
         foreach ($productOfferShipmentTypeTransfersIterator as $productOfferShipmentTypeTransfers) {
-            $retrievedProductOfferIds = $this->productOfferShipmentTypeExtractor->extractProductOfferIdsFromProductOfferShipmentTypeTransfers(
+            $retrievedProductOfferIds[] = $this->productOfferShipmentTypeExtractor->extractProductOfferIdsFromProductOfferShipmentTypeTransfers(
                 $productOfferShipmentTypeTransfers,
             );
-            $productOfferIdsToDelete = array_diff($productOfferIds, $retrievedProductOfferIds);
-            if ($productOfferIdsToDelete !== []) {
-                $this->productOfferShipmentTypeStorageDeleter->deleteProductOfferShipmentTypeStoragesByProductOfferIds($productOfferIdsToDelete);
-            }
 
             $this->writeProductOfferShipmentTypeStorageCollection($productOfferShipmentTypeTransfers);
+        }
+
+        $productOfferIdsToDelete = array_diff($productOfferIds, array_merge(...$retrievedProductOfferIds));
+        if ($productOfferIdsToDelete !== []) {
+            $this->productOfferShipmentTypeStorageDeleter->deleteProductOfferShipmentTypeStoragesByProductOfferIds($productOfferIdsToDelete);
         }
     }
 
