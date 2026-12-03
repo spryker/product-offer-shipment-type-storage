@@ -12,12 +12,15 @@ use Codeception\Test\Unit;
 use Generated\Shared\Transfer\EventEntityTransfer;
 use Generated\Shared\Transfer\FilterTransfer;
 use Generated\Shared\Transfer\ProductConcreteTransfer;
+use Generated\Shared\Transfer\ProductOfferShipmentTypeIteratorCriteriaTransfer;
 use Generated\Shared\Transfer\ProductOfferShipmentTypeStorageTransfer;
 use Generated\Shared\Transfer\ProductOfferTransfer;
 use Generated\Shared\Transfer\ShipmentTypeTransfer;
 use Generated\Shared\Transfer\StoreRelationTransfer;
 use Spryker\Client\Kernel\Container;
 use Spryker\Client\Queue\QueueDependencyProvider;
+use Spryker\Zed\ProductOfferShipmentTypeStorage\Dependency\Facade\ProductOfferShipmentTypeStorageToProductOfferShipmentTypeFacadeInterface;
+use Spryker\Zed\ProductOfferShipmentTypeStorage\ProductOfferShipmentTypeStorageDependencyProvider;
 use SprykerTest\Zed\ProductOfferShipmentTypeStorage\ProductOfferShipmentTypeStorageBusinessTester;
 
 /**
@@ -220,6 +223,44 @@ class ProductOfferShipmentTypeStorageFacadeTest extends Unit
             $shipmentTypeTransfer1,
             $shipmentTypeTransfer2,
         );
+    }
+
+    public function testWriteCollectionByProductOfferEventsPersistsStorageDataOfAllBatchesWhenProductOfferShipmentTypesAreReadInSeveralBatches(): void
+    {
+        // Arrange
+        $storeTransfer = $this->tester->haveStore();
+        $shipmentTypeTransfer = $this->tester->haveShipmentType([
+            ShipmentTypeTransfer::IS_ACTIVE => true,
+            ShipmentTypeTransfer::STORE_RELATION => (new StoreRelationTransfer())->addStores($storeTransfer),
+        ]);
+        $productOfferTransfers = [];
+        $eventEntityTransfers = [];
+        for ($i = 0; $i < 2; $i++) {
+            $productOfferTransfer = $this->tester->haveProductOffer([
+                ProductOfferTransfer::APPROVAL_STATUS => static::PRODUCT_OFFER_APPROVAL_STATUS_APPROVED,
+                ProductOfferTransfer::IS_ACTIVE => true,
+                ProductOfferTransfer::STORES => new ArrayObject([$storeTransfer]),
+            ]);
+            $this->tester->haveProductOfferShipmentType($productOfferTransfer, $shipmentTypeTransfer);
+            $productOfferTransfers[] = $productOfferTransfer;
+            $eventEntityTransfers[] = (new EventEntityTransfer())->setId($productOfferTransfer->getIdProductOfferOrFail());
+        }
+
+        $this->tester->setDependency(
+            ProductOfferShipmentTypeStorageDependencyProvider::FACADE_PRODUCT_OFFER_SHIPMENT_TYPE,
+            $this->createProductOfferShipmentTypeFacadeReadingOneProductOfferPerBatch(),
+        );
+
+        // Act
+        $this->tester->getFacade()->writeCollectionByProductOfferEvents($eventEntityTransfers);
+
+        // Assert
+        foreach ($productOfferTransfers as $productOfferTransfer) {
+            $this->assertNotNull($this->tester->findProductOfferShipmentTypeStorageTransfer(
+                $productOfferTransfer->getProductOfferReferenceOrFail(),
+                $storeTransfer->getNameOrFail(),
+            ));
+        }
     }
 
     public function testWriteCollectionByProductOfferStoreEventsPersistsStorageData(): void
@@ -936,5 +977,31 @@ class ProductOfferShipmentTypeStorageFacadeTest extends Unit
 
         // Assert
         $this->assertCount(0, $synchronizationDataTransfers);
+    }
+
+    protected function createProductOfferShipmentTypeFacadeReadingOneProductOfferPerBatch(): ProductOfferShipmentTypeStorageToProductOfferShipmentTypeFacadeInterface
+    {
+        $productOfferShipmentTypeFacade = $this->tester->getLocator()->productOfferShipmentType()->facade();
+        $productOfferShipmentTypeFacadeMock = $this->createMock(ProductOfferShipmentTypeStorageToProductOfferShipmentTypeFacadeInterface::class);
+        $productOfferShipmentTypeFacadeMock->method('getProductOfferShipmentTypesIterator')->willReturnCallback(
+            function (ProductOfferShipmentTypeIteratorCriteriaTransfer $productOfferShipmentTypeIteratorCriteriaTransfer) use ($productOfferShipmentTypeFacade): array {
+                $batches = [];
+                $productOfferIds = $productOfferShipmentTypeIteratorCriteriaTransfer->getProductOfferShipmentTypeIteratorConditionsOrFail()->getProductOfferIds();
+                foreach ($productOfferIds as $idProductOffer) {
+                    $singleProductOfferCriteriaTransfer = (new ProductOfferShipmentTypeIteratorCriteriaTransfer())->fromArray(
+                        $productOfferShipmentTypeIteratorCriteriaTransfer->toArray(),
+                        true,
+                    );
+                    $singleProductOfferCriteriaTransfer->getProductOfferShipmentTypeIteratorConditionsOrFail()->setProductOfferIds([$idProductOffer]);
+                    foreach ($productOfferShipmentTypeFacade->getProductOfferShipmentTypesIterator($singleProductOfferCriteriaTransfer) as $batch) {
+                        $batches[] = $batch;
+                    }
+                }
+
+                return $batches;
+            },
+        );
+
+        return $productOfferShipmentTypeFacadeMock;
     }
 }
