@@ -118,6 +118,8 @@ class ProductOfferShipmentTypeStorageDependencyProvider extends AbstractBundleDe
     }
 
     /**
+     * @api
+     *
      * @return list<\Spryker\Zed\ProductOfferShipmentTypeStorageExtension\Dependency\Plugin\ProductOfferShipmentTypeStorageFilterPluginInterface>
      */
     protected function getProductOfferShipmentTypeStorageFilterPlugins(): array
