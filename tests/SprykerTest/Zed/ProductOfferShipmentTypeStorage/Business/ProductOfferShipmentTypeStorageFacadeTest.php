@@ -343,6 +343,18 @@ class ProductOfferShipmentTypeStorageFacadeTest extends Unit
         );
     }
 
+    public function testWriteCollectionByProductOfferShipmentTypeEventsDoesNotPersistStorageDataWhenEventHasNoId(): void
+    {
+        // Arrange
+        $eventEntityTransfer = new EventEntityTransfer();
+
+        // Act
+        $this->tester->getFacade()->writeCollectionByProductOfferShipmentTypeEvents([$eventEntityTransfer]);
+
+        // Assert
+        $this->assertEmpty($this->tester->getProductOfferShipmentTypeStorages());
+    }
+
     public function testWriteCollectionByShipmentTypeEventsShouldAvoidEndlessLoopWhenProductOfferShipmentTypeCollectionIsEmpty(): void
     {
         // Arrange

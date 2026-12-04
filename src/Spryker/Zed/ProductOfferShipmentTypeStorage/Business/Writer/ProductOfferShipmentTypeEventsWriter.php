@@ -7,53 +7,27 @@
 
 namespace Spryker\Zed\ProductOfferShipmentTypeStorage\Business\Writer;
 
+use Orm\Zed\ProductOfferShipmentType\Persistence\Map\SpyProductOfferShipmentTypeTableMap;
 use Spryker\Zed\ProductOfferShipmentTypeStorage\Business\Reader\ProductOfferShipmentTypeReaderInterface;
 use Spryker\Zed\ProductOfferShipmentTypeStorage\Dependency\Facade\ProductOfferShipmentTypeStorageToEventBehaviorFacadeInterface;
 
 class ProductOfferShipmentTypeEventsWriter implements ProductOfferShipmentTypeEventsWriterInterface
 {
-    /**
-     * @uses \Orm\Zed\ProductOfferShipmentType\Persistence\Map\SpyProductOfferShipmentTypeTableMap::COL_FK_PRODUCT_OFFER
-     *
-     * @var string
-     */
-    protected const COL_PRODUCT_OFFER_SHIPMENT_TYPE_FK_PRODUCT_OFFER = 'spy_product_offer_shipment_type.fk_product_offer';
-
-    /**
-     * @var \Spryker\Zed\ProductOfferShipmentTypeStorage\Business\Reader\ProductOfferShipmentTypeReaderInterface
-     */
-    protected ProductOfferShipmentTypeReaderInterface $productOfferShipmentTypeReader;
-
-    /**
-     * @var \Spryker\Zed\ProductOfferShipmentTypeStorage\Dependency\Facade\ProductOfferShipmentTypeStorageToEventBehaviorFacadeInterface
-     */
-    protected ProductOfferShipmentTypeStorageToEventBehaviorFacadeInterface $eventBehaviorFacade;
-
-    /**
-     * @var \Spryker\Zed\ProductOfferShipmentTypeStorage\Business\Writer\ProductOfferShipmentTypeStorageWriterInterface
-     */
-    protected ProductOfferShipmentTypeStorageWriterInterface $productOfferShipmentTypeStorageWriter;
-
     public function __construct(
-        ProductOfferShipmentTypeReaderInterface $productOfferShipmentTypeReader,
-        ProductOfferShipmentTypeStorageToEventBehaviorFacadeInterface $eventBehaviorFacade,
-        ProductOfferShipmentTypeStorageWriterInterface $productOfferShipmentTypeStorageWriter
+        protected ProductOfferShipmentTypeReaderInterface $productOfferShipmentTypeReader,
+        protected ProductOfferShipmentTypeStorageToEventBehaviorFacadeInterface $eventBehaviorFacade,
+        protected ProductOfferShipmentTypeStorageWriterInterface $productOfferShipmentTypeStorageWriter,
     ) {
-        $this->productOfferShipmentTypeReader = $productOfferShipmentTypeReader;
-        $this->eventBehaviorFacade = $eventBehaviorFacade;
-        $this->productOfferShipmentTypeStorageWriter = $productOfferShipmentTypeStorageWriter;
     }
 
     /**
      * @param list<\Generated\Shared\Transfer\EventEntityTransfer> $eventEntityTransfers
-     *
-     * @return void
      */
     public function writeProductOfferShipmentTypeStorageCollectionByProductOfferShipmentTypeEvents(array $eventEntityTransfers): void
     {
         $productOfferIds = $this->eventBehaviorFacade->getEventTransferForeignKeys(
             $eventEntityTransfers,
-            static::COL_PRODUCT_OFFER_SHIPMENT_TYPE_FK_PRODUCT_OFFER,
+            SpyProductOfferShipmentTypeTableMap::COL_FK_PRODUCT_OFFER,
         );
 
         if ($productOfferIds !== []) {
@@ -64,15 +38,17 @@ class ProductOfferShipmentTypeEventsWriter implements ProductOfferShipmentTypeEv
             return;
         }
 
-        $productOfferShipmentTypeIds = $this->eventBehaviorFacade->getEventTransferIds($eventEntityTransfers);
+        $productOfferShipmentTypeIds = array_values(array_filter($this->eventBehaviorFacade->getEventTransferIds($eventEntityTransfers)));
+
+        if ($productOfferShipmentTypeIds === []) {
+            return;
+        }
 
         $this->writeCollectionByProductOfferShipmentTypeIds($productOfferShipmentTypeIds);
     }
 
     /**
      * @param list<int> $productOfferShipmentTypeIds
-     *
-     * @return void
      */
     protected function writeCollectionByProductOfferShipmentTypeIds(array $productOfferShipmentTypeIds): void
     {
